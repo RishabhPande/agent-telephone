@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+message: "If you use this software or article, please cite it as below."
+authors:
+  - family-names: Pande
+    given-names: Rishabh
+    orcid: "https://orcid.org/0009-0004-1901-7109"
+    affiliation: "Independent Researcher, North Brunswick, NJ, USA"
+title: "The Agent Telephone Problem: How Small Errors Compound When AI Agents Delegate to Each Other"
+version: 1.0.0
+date-released: 2026-11-14
+license: MIT
+type: software
+keywords:
+  - agentic AI
+  - multi-agent systems
+  - reliability
+  - error propagation
+  - delegation chains
+abstract: >-
+  Simulation code, data, and article for the Agent Telephone Problem:
+  how small per-agent errors compound when AI agents delegate to each
+  other, where verifier agents do the most good, and why majority-vote
+  redundancy amplifies rather than repairs a weak chain.
+# doi: TO BE FILLED AFTER ZENODO RELEASE
