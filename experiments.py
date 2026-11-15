@@ -107,80 +107,9 @@ def experiment_3():
 
 
 def make_figures(results):
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-
-    e1 = results["experiment_1"]
-    plt.figure(figsize=(8, 5))
-    for p in e1["p_values"]:
-        ys = [e1["cells"][f"p={p:.2f},L={L}"]["reliability"]
-              for L in e1["lengths"]]
-        plt.plot(e1["lengths"], ys, marker="o", markersize=3,
-                 label=f"p = {p:.2f} per hop")
-    plt.axhline(0.5, color="gray", linestyle="--", linewidth=1)
-    plt.annotate("coin flip (0.50)", xy=(1, 0.515), color="gray")
-    plt.xlabel("Chain length (number of agents the result passes through)")
-    plt.ylabel("Probability the final result is still correct")
-    plt.title("Reliability collapses as delegation chains grow")
-    plt.ylim(0, 1.02)
-    plt.grid(alpha=0.3)
-    plt.legend()
-    plt.tight_layout()
-    plt.savefig(os.path.join(RESULTS_DIR, "fig1_reliability_curves.png"),
-                dpi=200)
-    plt.close()
-
-    e2 = results["experiment_2"]
-    order = ["none", "end", "middle", "every_5", "every_hop"]
-    labels = ["none", "end only", "middle only", "every 5 hops", "every hop"]
-    x = range(len(order))
-    width = 0.38
-    plt.figure(figsize=(8, 5))
-    for i, q in enumerate(e2["q_values"]):
-        ys = []
-        for name in order:
-            key = f"{name},q={q}"
-            if key not in e2["cells"]:
-                key = f"{name},q={e2['q_values'][0]}"
-            ys.append(e2["cells"][key]["reliability"])
-        offset = [v + (i - 0.5) * width for v in x]
-        plt.bar(offset, ys, width=width, label=f"verifier catch rate q = {q}")
-    plt.axhline(0.90, color="red", linestyle="--", linewidth=1)
-    plt.annotate("0.90 target", xy=(0, 0.915), color="red")
-    plt.xticks(list(x), labels)
-    plt.xlabel("Verifier placement (checks per run: 0, 1, 1, 4, 20)")
-    plt.ylabel("Reliability at chain length 20, p = 0.05")
-    plt.title("Where you put the checker matters more than how many you add")
-    plt.ylim(0, 1.05)
-    plt.grid(axis="y", alpha=0.3)
-    plt.legend()
-    plt.tight_layout()
-    plt.savefig(os.path.join(RESULTS_DIR, "fig2_verifier_placement.png"),
-                dpi=200)
-    plt.close()
-
-    e3 = results["experiment_3"]
-    x = range(len(e3["m_values"]))
-    width = 0.38
-    plt.figure(figsize=(8, 5))
-    for i, c in enumerate(e3["c_values"]):
-        ys = [e3["cells"][f"m={m},c={c}"]["reliability"]
-              for m in e3["m_values"]]
-        offset = [v + (i - 0.5) * width for v in x]
-        label = "independent errors" if c == 0.0 else f"correlated, c = {c}"
-        plt.bar(offset, ys, width=width, label=label)
-    plt.axhline(0.5, color="gray", linestyle="--", linewidth=1)
-    plt.xticks(list(x), [f"{m} chain(s)" for m in e3["m_values"]])
-    plt.xlabel("Parallel chains with majority vote (chain length 20, p = 0.05)")
-    plt.ylabel("Reliability of the majority vote")
-    plt.title("Redundancy amplifies: it helps winners and hurts losers")
-    plt.ylim(0, 0.6)
-    plt.grid(axis="y", alpha=0.3)
-    plt.legend()
-    plt.tight_layout()
-    plt.savefig(os.path.join(RESULTS_DIR, "fig3_redundancy.png"), dpi=200)
-    plt.close()
+    # Figure drawing lives in figures.py so the house style has one home.
+    from figures import make_figures as _make_figures
+    _make_figures(results)
 
 
 def main():

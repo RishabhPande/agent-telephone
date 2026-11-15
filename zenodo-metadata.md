@@ -1,9 +1,10 @@
 # Zenodo deposit metadata: article
 
-Paste-ready field values for the Zenodo deposit of the ARTICLE
-(`article.pdf`). The code archive DOI comes from the GitHub release of
-this repository; fill the placeholders after that release is archived,
-then cross-link the two records.
+Field values for the Zenodo deposit of the ARTICLE (`article.pdf`),
+as published. Article record: https://zenodo.org/records/24235779
+(DOI 10.5281/zenodo.24235779; all-versions DOI 10.5281/zenodo.24235778).
+The code archive DOI comes from the GitHub release of this repository,
+and the two records cross-link as listed under Related identifiers.
 
 ## Upload type
 
@@ -91,15 +92,21 @@ English
 
 ## Related identifiers
 
-Fill in after the GitHub release of the code is archived on Zenodo:
+On the article record (10.5281/zenodo.24235779):
 
-- Identifier: `https://doi.org/[CODE DOI - TO BE FILLED AFTER ZENODO RELEASE OF THE GITHUB REPOSITORY]`
+- Identifier: `https://doi.org/10.5281/zenodo.24235750`
+- Relation: `is supplemented by`
+- Resource type of the related item: `Software`
+- (This is the code record's concept DOI; the v1.0.0 version DOI is
+  10.5281/zenodo.24235751.)
+
+- Identifier: `https://github.com/RishabhPande/agent-telephone`
 - Relation: `is supplemented by`
 - Resource type of the related item: `Software`
 
-And on the code record, point back:
+On the code record, pointing back:
 
-- Identifier: `https://doi.org/[ARTICLE DOI - TO BE FILLED AFTER THIS DEPOSIT]`
+- Identifier: `https://doi.org/10.5281/zenodo.24235779`
 - Relation: `is supplement to`
 - Resource type of the related item: `Publication / Preprint`
 

@@ -1,6 +1,10 @@
-# The Agent Telephone Problem
+![The Agent Telephone Problem](docs/hero.png)
 
 **An agent that is right 95 percent of the time becomes a coin flip after about 14 handoffs, unless someone in the chain checks the work.**
+
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24235750.svg)](https://doi.org/10.5281/zenodo.24235750)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Article: CC BY 4.0](https://img.shields.io/badge/Article-CC%20BY%204.0-lightgrey.svg)](https://creativecommons.org/licenses/by/4.0/)
 
 When AI agents delegate to each other, each one hands its result to the next, like players in a game of telephone. This repository contains a tiny simulation study of how small per-agent errors compound along a delegation chain, where verifier (checker) agents do the most good, and why majority-vote redundancy can make a weak chain worse instead of better.
 
@@ -12,6 +16,16 @@ When AI agents delegate to each other, each one hands its result to the next, li
 - **Placement beats quantity.** One verifier at the end of a 20-agent chain (1 check per run) lifts reliability from 0.35 to **0.97**. The same single verifier placed in the middle only reaches 0.58.
 - **Redundancy amplifies.** Majority vote over 3 or 5 chains that are individually right 36 percent of the time scores 0.29 and 0.25: worse, not better. Voting helps only chains that already beat a coin flip, and a shared (correlated) failure mode caps what redundancy can ever achieve.
 
+| Headline result | Value |
+|---|---|
+| Reliability after 14 agents (p = 0.05 per hop) | 0.489, a coin flip |
+| Reliability after 20 agents (p = 0.05 per hop) | 0.362 |
+| One checker at the end (catch rate 0.95, 1 check per run) | 0.968 |
+| One checker in the middle (catch rate 0.95, 1 check per run) | 0.584 |
+| Majority vote over 1 / 3 / 5 chains (independent errors) | 0.358 / 0.293 / 0.245 |
+
+All values are from `results/results.json` (Experiments 1 to 3, 20,000 seeded runs per configuration).
+
 ## Run it yourself
 
 No dependencies for the simulation (Python 3 standard library only). Matplotlib is needed only to redraw the figures.
@@ -20,7 +34,11 @@ No dependencies for the simulation (Python 3 standard library only). Matplotlib 
 python3 experiments.py
 ```
 
-This regenerates `results/results.json` and all three figures from fixed seeds (base seed 20261114, 20,000 runs per configuration) in a few seconds.
+This regenerates `results/results.json` and all three figures from fixed seeds (base seed 20261114, 20,000 runs per configuration) in a few seconds. To redraw the figures and the hero banner from the existing results without re-running the study:
+
+```bash
+python3 figures.py
+```
 
 ## What is in this repository
 
@@ -29,6 +47,8 @@ This regenerates `results/results.json` and all three figures from fixed seeds (
 | `article.md` / `article.pdf` | The article: "The Agent Telephone Problem: How Small Errors Compound When AI Agents Delegate to Each Other" |
 | `agent_telephone.py` | The simulation library: chains, verifiers, majority-vote ensembles, common failure modes |
 | `experiments.py` | The study script: Experiments 1 to 3, results and figures |
+| `figures.py` | The plotting script: redraws all figures and `docs/hero.png` from `results/results.json` in one house style |
+| `docs/hero.png` | The banner image at the top of this README |
 | `results/results.json` | Every number reported in the article |
 | `results/fig1_reliability_curves.png` | Reliability vs chain length |
 | `results/fig2_verifier_placement.png` | Verifier placement and cost |
@@ -46,13 +66,22 @@ est = at.chain_reliability(20, 0.05, n=20000, seed=42,
 print(est["reliability"])  # about 0.97
 ```
 
+## Links
+
+- **GitHub repository:** https://github.com/RishabhPande/agent-telephone
+- **Release v1.0.0:** https://github.com/RishabhPande/agent-telephone/releases/tag/v1.0.0
+- **Article (Zenodo):** https://zenodo.org/records/24235779, DOI [10.5281/zenodo.24235779](https://doi.org/10.5281/zenodo.24235779)
+- **Code (Zenodo):** concept DOI [10.5281/zenodo.24235750](https://doi.org/10.5281/zenodo.24235750); v1.0.0 DOI [10.5281/zenodo.24235751](https://doi.org/10.5281/zenodo.24235751)
+
 ## License
 
 Code: MIT (see `LICENSE`). Article: CC-BY 4.0.
 
 ## Citation
 
-Pande, R. (2026). *The Agent Telephone Problem: How Small Errors Compound When AI Agents Delegate to Each Other.* Zenodo. DOI: TO BE FILLED AFTER ZENODO RELEASE.
+To cite the article:
+
+Pande, R. (2026). *The Agent Telephone Problem: How Small Errors Compound When AI Agents Delegate to Each Other.* Zenodo. https://doi.org/10.5281/zenodo.24235779
 
 BibTeX:
 
@@ -61,6 +90,8 @@ BibTeX:
   author  = {Pande, Rishabh},
   title   = {The Agent Telephone Problem: How Small Errors Compound When AI Agents Delegate to Each Other},
   year    = {2026},
-  doi     = {TO BE FILLED AFTER ZENODO RELEASE}
+  doi     = {10.5281/zenodo.24235779}
 }
 ```
+
+To cite the code, use the Zenodo software record: https://doi.org/10.5281/zenodo.24235750 (concept DOI; version v1.0.0: 10.5281/zenodo.24235751). See also `CITATION.cff`.

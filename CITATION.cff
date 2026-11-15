@@ -21,4 +21,4 @@ abstract: >-
   how small per-agent errors compound when AI agents delegate to each
   other, where verifier agents do the most good, and why majority-vote
   redundancy amplifies rather than repairs a weak chain.
-# doi: TO BE FILLED AFTER ZENODO RELEASE
+doi: "10.5281/zenodo.24235750"
