@@ -16,17 +16,17 @@ When AI agents delegate to each other, each one hands its result to the next, li
 
 All headline values below are the model's **exact** analytical values. Monte Carlo estimates with standard errors (20,000 seeded runs per configuration) are in `results/results.json`, and `validate.py` confirms every estimate agrees with its exact value within 3 standard errors.
 
-- At a 5 percent error rate per handoff, reliability falls to **0.488 at 14 agents** and **0.3585 at 20 agents**. The chain multiplies; it does not average.
-- **Placement beats quantity.** One verifier at the end of a 20-agent chain (1 check per run) lifts reliability from 0.3585 to **0.968**. The same single verifier placed in the middle only reaches 0.587. This holds in the model where the checker detects *and correctly repairs* errors against a correct reference, errors stay detectable until the end, and every check costs the same; the article's sensitivity appendix shows which parts survive when repair is imperfect, checks can damage clean work, or later checks cost more.
-- **Redundancy amplifies.** Majority vote over 3 or 5 chains that are individually right 36 percent of the time scores 0.293 and 0.249: worse, not better. Voting helps only chains that already beat a coin flip (and only while the copies fail independently enough), and a shared (correlated) failure mode caps what redundancy can ever achieve.
+- At a 5 percent error rate per handoff, reliability falls to **0.4877 at 14 agents** and **0.3585 at 20 agents**. The chain multiplies; it does not average.
+- **Placement beats quantity.** One verifier at the end of a 20-agent chain (1 check per run) lifts reliability from 0.3585 to **0.9679**. The same single verifier placed in the middle only reaches 0.5867. This holds in the model where the checker detects *and correctly repairs* errors against a correct reference, errors stay detectable until the end, and every check costs the same; the article's sensitivity appendix shows which parts survive when repair is imperfect, checks can damage clean work, or later checks cost more.
+- **Redundancy amplifies.** Majority vote over 3 or 5 chains that are individually right 0.3585 of the time scores 0.2934 and 0.2485: worse, not better. Voting helps only chains that already beat a coin flip (and only while the copies fail independently enough), and a shared (correlated) failure mode caps what redundancy can ever achieve.
 
 | Headline result (exact) | Value |
 |---|---|
-| Reliability after 14 agents (p = 0.05 per hop) | 0.488, a coin flip |
+| Reliability after 14 agents (p = 0.05 per hop) | 0.4877, a coin flip |
 | Reliability after 20 agents (p = 0.05 per hop) | 0.3585 |
-| One checker at the end (catch-and-repair rate 0.95, 1 check per run) | 0.968 |
-| One checker in the middle (catch-and-repair rate 0.95, 1 check per run) | 0.587 |
-| Majority vote over 1 / 3 / 5 chains (independent errors) | 0.358 / 0.293 / 0.249 |
+| One checker at the end (catch-and-repair rate 0.95, 1 check per run) | 0.9679 |
+| One checker in the middle (catch-and-repair rate 0.95, 1 check per run) | 0.5867 |
+| Majority vote over 1 / 3 / 5 chains (independent errors) | 0.3585 / 0.2934 / 0.2485 |
 
 ## Run it yourself
 
@@ -59,7 +59,7 @@ python3 figures.py
 | `results/fig3_redundancy.png` | Redundancy, independent vs correlated errors |
 | `zenodo-metadata.md` | Deposit metadata for the article's Zenodo record |
 | `.zenodo.json` | Zenodo metadata for the code archive, including the related identifier to the article record |
-| `CHANGELOG.md` | Version history, including what changed in v1.1.0 |
+| `CHANGELOG.md` | Version history, including what changed in each release |
 
 ## Using the library
 
@@ -69,20 +69,23 @@ import agent_telephone as at
 # One checker at the end of a 20-agent chain, 5 percent hop error rate
 est = at.chain_reliability(20, 0.05, n=20000, seed=42,
                            verifier_positions=at.positions_end(20), q=0.95)
-print(est["reliability"])  # about 0.97
+print(est["reliability"])  # Monte Carlo estimate, about 0.968
 ```
 
 ## Links
 
 - **GitHub repository:** https://github.com/RishabhPande/agent-telephone
-- **Release v1.0.0:** https://github.com/RishabhPande/agent-telephone/releases/tag/v1.0.0
-- **Article (Zenodo):** https://zenodo.org/records/24235779, DOI [10.5281/zenodo.24235779](https://doi.org/10.5281/zenodo.24235779)
-- **Code (Zenodo):** concept DOI [10.5281/zenodo.24235750](https://doi.org/10.5281/zenodo.24235750); v1.0.0 DOI [10.5281/zenodo.24235751](https://doi.org/10.5281/zenodo.24235751)
+- **Releases:** https://github.com/RishabhPande/agent-telephone/releases
+- **Article (Zenodo):** concept DOI [10.5281/zenodo.24235778](https://doi.org/10.5281/zenodo.24235778) (always resolves to the latest version; current version v1.1.1)
+- **Code (Zenodo):** concept DOI [10.5281/zenodo.24235750](https://doi.org/10.5281/zenodo.24235750) (always resolves to the latest release; current release v1.1.1)
 
 ## Versions
 
-- **v1.0.0 (published, archived)** is the release that reproduces the published paper. It is archived on Zenodo (code DOI [10.5281/zenodo.24235751](https://doi.org/10.5281/zenodo.24235751); article DOI [10.5281/zenodo.24235779](https://doi.org/10.5281/zenodo.24235779)) and tagged in this repository. To reproduce the published article's numbers exactly, check out the `v1.0.0` tag.
-- **Current `main`** carries the v1.1.0 scientific revision: a Related work section, exact analytical values quoted as the headline numbers (Monte Carlo estimates kept, with standard errors, as validation), two added experiments (heterogeneous hop quality; sensitivity to imperfect repair, false-positive checks, and unequal checking costs), and an automated validation script. v1.1.0 is unreleased until it is tagged; see `CHANGELOG.md` for what changed and `RELEASE_NOTES.md` for release summaries. No v1.0.0 result changed value in the revision; one conclusion is qualified (checking every hop is best only while checks rarely damage clean work).
+- **v1.1.1 (current)** is a citation and metadata patch on v1.1.0: the closest prior work (Zhu's "The Agent Telephone Game") is now cited with the overlap acknowledged, two reference entries are corrected, the code archive's link to the article now uses the article concept DOI, and numerical precision is standardized. No results changed. Cite it through the concept DOIs above, which always resolve to the latest version.
+- **v1.1.0** is the scientific revision: a Related work section, exact analytical values quoted as the headline numbers (Monte Carlo estimates kept, with standard errors, as validation), two added experiments (heterogeneous hop quality; sensitivity to imperfect repair, false-positive checks, and unequal checking costs), and an automated validation script. Archived on Zenodo (code DOI [10.5281/zenodo.24236777](https://doi.org/10.5281/zenodo.24236777); article DOI [10.5281/zenodo.24236782](https://doi.org/10.5281/zenodo.24236782)). No v1.0.0 result changed value in the revision; one conclusion is qualified (checking every hop is best only while checks rarely damage clean work).
+- **v1.0.0 (original release)** is the first published version of the paper and code. It is archived on Zenodo (code DOI [10.5281/zenodo.24235751](https://doi.org/10.5281/zenodo.24235751); article DOI [10.5281/zenodo.24235779](https://doi.org/10.5281/zenodo.24235779)) and tagged in this repository. To reproduce the originally published article exactly, check out the `v1.0.0` tag.
+
+See `CHANGELOG.md` for what changed in each version and `RELEASE_NOTES.md` for release summaries.
 
 ## License
 
@@ -90,9 +93,9 @@ Code: MIT (see `LICENSE`). Article: CC-BY 4.0.
 
 ## Citation
 
-To cite the article:
+To cite the article, use its concept DOI, which always resolves to the latest version (current version v1.1.1):
 
-Pande, R. (2026). *The Agent Telephone Problem: How Small Errors Compound When AI Agents Delegate to Each Other.* Zenodo. https://doi.org/10.5281/zenodo.24235779
+Pande, R. (2026). *The Agent Telephone Problem: How Small Errors Compound When AI Agents Delegate to Each Other.* Zenodo. https://doi.org/10.5281/zenodo.24235778
 
 BibTeX:
 
@@ -101,8 +104,10 @@ BibTeX:
   author  = {Pande, Rishabh},
   title   = {The Agent Telephone Problem: How Small Errors Compound When AI Agents Delegate to Each Other},
   year    = {2026},
-  doi     = {10.5281/zenodo.24235779}
+  doi     = {10.5281/zenodo.24235778}
 }
 ```
 
-To cite the code, use the Zenodo software record: https://doi.org/10.5281/zenodo.24235750 (concept DOI; version v1.0.0: 10.5281/zenodo.24235751). See also `CITATION.cff`.
+To cite the code, use the Zenodo software record's concept DOI: https://doi.org/10.5281/zenodo.24235750 (current release v1.1.1; v1.1.0: 10.5281/zenodo.24236777). See also `CITATION.cff`.
+
+The original v1.0.0 release has its own version DOIs, kept for citing that first published version exactly: article 10.5281/zenodo.24235779, code 10.5281/zenodo.24235751.

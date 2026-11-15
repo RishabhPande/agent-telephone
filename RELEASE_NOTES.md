@@ -1,6 +1,38 @@
 # Release notes
 
-## v1.1.0 (prepared, not yet released)
+## v1.1.1 (prepared, not yet released)
+
+Citation and metadata patch on v1.1.0. **No results changed**: no
+experiment was re-run and `results/results.json` is byte-identical
+to v1.1.0.
+
+- Closest prior work added: Zhu (2025), "The Agent Telephone Game"
+  (Zenodo, DOI 10.5281/zenodo.18108481), is now cited first in
+  Related work, with the overlap in name, framing, and exponential
+  decay acknowledged plainly, and the difference stated: this
+  article adds the correcting-verifier placement and cost analysis.
+  This also corrects the v1.1.0 revision process, which had
+  reported that no work with that title could be verified; it
+  exists, and it now leads the section.
+- Reference corrections: the Perez et al. title is corrected to
+  "When LLMs Play the Telephone Game: Cultural Attractors as
+  Conceptual Tools to Evaluate LLMs in Multi-turn Settings"; the
+  Hallucination Snowball reference now credits both authors,
+  Singh and Pawar.
+- The code archive's related identifier to the article now uses
+  the article concept DOI (10.5281/zenodo.24235778) instead of the
+  v1.0.0 version DOI, so future code releases always point at the
+  latest article version.
+- README citation and Versions sections refreshed to distinguish
+  the current versions (concept DOIs, v1.1.1) from the original
+  v1.0.0 release.
+- Abstract strengthened with the high-false-positive qualification,
+  scoped to the tested model and settings.
+- Numerical precision standardized: exact values at four decimal
+  places, Monte Carlo estimates at three decimals with standard
+  errors.
+
+## v1.1.0 (2026-11-14)
 
 Scientific revision of the article and study. **Whether results
 changed: no result values changed.** All v1.0.0 Monte Carlo estimates
