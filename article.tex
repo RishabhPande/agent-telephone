@@ -1,7 +1,10 @@
 \documentclass[11pt]{article}
 \usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
 \usepackage{graphicx}
 \usepackage{booktabs}
+\usepackage{amsmath}
 \usepackage[hidelinks]{hyperref}
 \usepackage{parskip}
 
@@ -14,135 +17,211 @@ ORCID: 0009-0004-1901-7109}
 \begin{document}
 \maketitle
 
-An agent that is right 95 percent of the time sounds reliable. Chain fourteen of them together, each handing its result to the next, and the final answer is right about 49 percent of the time: a coin flip. Nobody in the chain is careless, nobody is broken, and yet the system as a whole has quietly become a guessing machine. This article measures that collapse, finds the cheapest fix, and shows why the two most popular remedies, more checkers and more copies, behave in ways that are not obvious until you run the numbers.
+An agent that is right 95 percent of the time sounds reliable. Chain fourteen of them together, each handing its result to the next, and the final answer is right about 49 percent of the time: a coin flip. Nobody in the chain is careless, nobody is broken, and yet the system as a whole has quietly become a guessing machine. This article works out, for one deliberately simple model of such a chain, three things: how fast reliability decays, where a limited budget of verifying checks buys the most reliability back, and when copying the chain and voting helps or hurts. Two scope notes belong up front. First, this is a stylized simulation study: every number below is computed from the model, by exact formula and by Monte Carlo simulation, and none of it is a measurement of any deployed LLM agent system. Second, the compounding itself is not claimed as a discovery; it is multiplication, and it has been measured in real agent systems by others (see Related work). The contribution here is narrower: a placement and cost analysis of correcting verifiers, stated exactly enough to be checked.
 
 \section*{The telephone game, now played by software}
 
-In the children's game of telephone, a sentence is whispered from player to player, and the fun is in how garbled it is when it reaches the end. Multi-agent AI systems play a serious version of the same game. A planner agent breaks a job into pieces. A research agent gathers material and passes a summary along. A coding agent works from the summary, a testing agent works from the code, a writing agent works from the test results. Each handoff is a whisper. Each agent is good, often very good. The question nobody asks loudly enough is: good multiplied by what?
+In the children's game of telephone, a sentence is whispered from player to player, and the fun is in how garbled it is when it reaches the end. Multi-agent AI systems play a serious version of the same game. A planner agent breaks a job into pieces. A research agent gathers material and passes a summary along. A coding agent works from the summary, a testing agent works from the code, a writing agent works from the test results. Each handoff is a whisper. Each agent is good, often very good. The question this article addresses is specific: in a chain of $L$ handoffs, each corrupting the result with some probability, where should a designer place a small number of verifying checks, and what does each placement buy, in exact end-to-end reliability per check spent?
 
 The industry conversation about agent reliability is mostly about single agents: benchmark scores, error rates, hallucination rates for one model doing one task. But deployed systems are chains. Procurement pipelines, customer support escalations, software development crews, data analysis workflows: the output of one agent is the input of the next, and errors do not politely reset at each step. An early mistake becomes the next agent's ground truth. The receiving agent cannot tell a corrupted input from a clean one, so it builds, confidently and competently, on sand.
 
-Picture a concrete chain. A customer writes to a support system. A triage agent classifies the problem. A retrieval agent assembles the account history. A diagnosis agent decides what is wrong. A policy agent checks what the company is allowed to do about it. A drafting agent writes the reply, and a final agent sends it. Six agents, each one good at its job. If each handoff carries a 5 percent chance of a subtle corruption, a fact dropped here, a number transposed there, a caveat lost in a summary, the reply that reaches the customer is fully right only about three times in four. Nobody made a dramatic mistake. The system simply multiplied.
+Picture a concrete chain. A customer writes to a support system. A triage agent classifies the problem. A retrieval agent assembles the account history. A diagnosis agent decides what is wrong. A policy agent checks what the company is allowed to do about it. A drafting agent writes the reply, and a final agent sends it. Six agents, each one good at its job. If each handoff carries a 5 percent chance of a subtle corruption, a fact dropped here, a number transposed there, a caveat lost in a summary, the reply that reaches the customer is fully right only about three times in four (the exact figure for six handoffs is 0.735). Nobody made a dramatic mistake. The system simply multiplied.
 
 This is not a new shape of problem. Engineers who design communication systems have known since Shannon that errors compound across noisy links, and political science has known since Condorcet that voting helps only under certain conditions. What is new is that we are now building long chains of probabilistic components, on purpose, at scale, often without measuring the one number that matters: the probability that the result at the end of the chain is still right.
 
-\section*{A deliberately simple model}
+\section*{A deliberately simple model, with exact answers}
 
 The model here is small enough to hold in your head, and that is the point. A result starts out correct. It passes through a chain of agents, one handoff at a time. At each handoff, the receiving agent corrupts the result with probability $p$, independently of every other handoff. Once corrupted, the result stays corrupted as it travels, because downstream agents have no way to know. Reliability is simply the probability that the result coming out of the end of the chain is still correct.
 
-Three remedies get tested against this decay:
+Because the model is this simple, its main quantities have exact formulas, and this article treats those formulas as the primary results. The Monte Carlo simulation (20,000 runs per configuration, fixed seeds, plain Python) serves as a check on the algebra and on the simulator, not as the evidence itself. The exact values are:
 
 \begin{itemize}
-\item \textbf{Verifiers.} A checker sits after certain handoffs and inspects the passing result. If the result is wrong, the checker catches and repairs it with probability $q$. Verifiers stand in for reviewer agents, test suites, human approval steps, and validation tools.
+\item \textbf{Plain chain.} Reliability is $(1 - p)^L$ for a chain of $L$ hops. If hop $i$ has its own error rate $p_i$, reliability is the product $\prod_i (1 - p_i)$.
+\item \textbf{Verifiers.} Verifier positions split the chain into segments. If a segment's hops let a correct result survive with probability $s$ (the product of the $(1 - p_i)$ over the segment), and the result is correct entering the segment with probability $a$, then it is correct just before the verifier with probability $a \cdot s$, and just after the verifier with probability $a s + q (1 - a s)$. After the last verifier, multiply by the survival probability of the remaining hops. Two cases worth writing out: a single verifier at the end gives $(1 - p)^L + q \, (1 - (1 - p)^L)$, and a single verifier after hop $m$ gives $\left[ (1 - p)^m + q \, (1 - (1 - p)^m) \right] (1 - p)^{L - m}$.
+\item \textbf{Majority vote.} If one chain has exact reliability $R$, the vote of $m$ independent chains is correct with probability $\sum_{k > m/2} \binom{m}{k} R^k (1 - R)^{m - k}$. A common failure mode with probability $c$ scales the whole thing by $(1 - c)$.
+\end{itemize}
+
+Three remedies get tested against the decay:
+
+\begin{itemize}
+\item \textbf{Verifiers.} A checker sits after certain handoffs and inspects the passing result. The checker's quality is $q$, and $q$ needs a careful definition: it is the probability that the checker \emph{detects} a wrong result \emph{and correctly repairs it}. Both halves matter, and the repair half presupposes something strong, namely access to a correct reference: the original brief, a test suite with known expected outputs, a schema the result must satisfy, a trusted database to look the answer up in. Where such a reference exists, $q$ can be high and measurable: a test suite either passes the corrected artifact or it does not. Where the ``reference'' is itself produced by the same kind of model that made the error, a second LLM judging the first one's prose, say, obtaining the reference is the original problem wearing a new hat, and $q$ should be assumed lower and correlated with the chain's own failures (see Related work on correlated monitor failures). A checker that detects an error but cannot repair it does not count toward $q$ in this model; it would need a retry or escalation mechanism the model does not include. Verifiers stand in for reviewer agents, test suites, human approval steps, and validation tools.
 \item \textbf{Redundancy.} Several chains run in parallel and a majority vote decides the final answer.
 \item \textbf{Nothing.} The default design of most real systems: build the chain, admire each agent's individual accuracy, ship it.
 \end{itemize}
 
 The model also includes one uncomfortable ingredient: a common failure mode. With probability $c$, a run is doomed from the start because the shared context is wrong: the brief was misread, the source document is bad, the tool everyone calls is returning nonsense. In that case every agent faithfully passes along the same wrong result, and verifiers check it against the same wrong reference, so nothing downstream can catch it. Anyone who has watched a team of smart people execute a flawed plan flawlessly will recognize the pattern.
 
-Everything was simulated with 20,000 runs per configuration, fixed seeds, and plain Python. For the plain chain, the simulation can be checked against the exact formula, reliability equals $(1-p)$ raised to the chain length, and across all 120 configurations tested the simulated values never differed from the formula by more than 0.007. The code is short, public, and linked at the end of this article.
+Two accounting choices should be explicit. First, cost is counted in checks per run, which assumes every check costs the same wherever it sits. That is a modeling choice, not a fact about the world, and the sensitivity appendix examines what happens when later checks cost more. Second, in the basic model a verifier never harms a correct result: it either repairs a wrong one or leaves things alone. Real checkers sometimes ``fix'' clean work into wrong work, and the appendix examines that too.
+
+On uncertainty: every Monte Carlo figure in this article is a proportion from 20,000 independent runs, so its standard error is at most about 0.0035 (the maximum, reached at a proportion of 0.5). The repository ships a validation script that compares every simulated cell against its exact value; all 157 cells agree within 3 standard errors, the largest deviation being 2.6 standard errors, which is what sampling noise alone predicts. Where this article quotes a headline number, it quotes the exact value; simulated values appear in tables, labeled as Monte Carlo estimates with their standard errors.
+
+\section*{Related work, and what this article does not claim}
+
+The telephone-game framing, the compounding of errors along agent chains, and the fragility of voting under correlation are all established in prior work. This section names the closest neighbors and states concretely how this article differs from each, because the differences are the contribution.
+
+\textbf{LLMs playing the telephone game.} Perez and co-authors (``When LLMs Play the Telephone Game'', ICLR 2025) run real language models in transmission chains, each model rephrasing or continuing the previous model's text, and track how properties of the text, toxicity, positivity, difficulty, length, drift toward attractor values over up to 50 transmissions. Their chains transform content in graded, semantic ways and their question is what the content converges to. This article runs no language models, tracks a single binary variable (right or wrong), and asks a design question they do not pose: where to place correcting verifiers, and at what cost in checks. The shared element is the chain metaphor and the compounding; the objects of study are different.
+
+\textbf{Reliability graphs and compositional reliability.} A line of work descending from classical reliability engineering (series systems, reliability block diagrams, the product law for components in series) composes system reliability from component reliabilities over a graph of the architecture. A recent instance for LLM agents is Tunçtürk and co-authors (2026), who propagate per-agent failure-probability intervals through a Bayesian network encoding a system's failure logic, let the combining rule itself be fallible, and derive a reliability envelope for a real extraction pipeline under uncertainty about the input mix. That is an assessment framework for a specific deployed system, with interval inputs and graph-structured failure logic. The chain in this article is the degenerate series case of such a graph, simple enough to solve in closed form; the contribution is not the composition, which is textbook, but the placement and cost analysis of verifiers along the chain, which the assessment frameworks do not price.
+
+\textbf{Correlated failures of monitors and voters.} That redundant or checking components fail together with the thing they guard is one of the best-documented disappointments in reliability. Knight and Leveson (1986) showed experimentally that independently written versions of the same program fail on the same inputs far more often than independence predicts, undercutting the arithmetic of N-version voting. In the LLM setting, Panickssery, Bowman and Feng (NeurIPS 2024) showed that LLM evaluators recognize and disproportionately favor their own generations, so a monitor built from the same model family as the monitored agent has failure modes correlated with it by construction. This article's common failure mode $c$ is a deliberately crude, single-parameter acknowledgment of exactly this literature: it assumes a fraction of runs in which checker and chain share the same wrong reference and nothing can be caught. What the model does \emph{not} do is let the checker's ordinary, non-doomed failures correlate with the chain's errors hop by hop; a reader whose checkers are same-family LLM judges should treat this article's $q$ as optimistic for that reason.
+
+\textbf{MAST and empirical failure taxonomies.} Cemri and co-authors (``Why Do Multi-Agent LLM Systems Fail?'', 2025) built MAST, a taxonomy of 14 failure modes in three categories, from expert annotation of over 1,600 execution traces of seven real multi-agent frameworks, which failed 41 to 87 percent of their tasks. One of the three categories is task verification: real systems failing, in part, because verification was absent, misplaced, or itself broken. MAST is empirical and diagnostic; it establishes that verification failures are a major observed category but does not price verifier placements against each other. This article is the complement, not a competitor: a normative toy model that takes verification as a parameterized mechanism and asks where it pays, in a setting simple enough to answer exactly.
+
+\textbf{Error propagation measured in real systems.} Xie and co-authors (2026) model error cascades in LLM multi-agent collaboration as propagation dynamics on a dependency graph, and show on six real frameworks that a single injected false claim can reach total adoption, reviewer and QA agents included, a correlated monitor failure observed in the wild; their remedy is a provenance-tracking governance layer. Singh (2026) models hallucination propagation in sequential pipelines as a Markov process over error states and measures, in a real financial-analysis pipeline, that hallucinations transform as they travel (a wrong number becomes a derived figure becomes narrative prose) and become steadily harder to detect, so that gates at early boundaries outperform end-of-pipeline checking. Kim and co-authors (2025), measuring hundreds of agent-system configurations, report topology-dependent error amplification, 17.2 times for independent agent teams versus 4.4 times under centralized coordination. These are measurements of deployed-style systems, and this article's model differs from all of them in one load-bearing way: its errors never transform. An error in this model is the same error at hop 20 as at hop 1, fully detectable by a checker with a correct reference whenever it is inspected. That assumption is exactly why the end of the chain is the best seat for a checker here, and it is why Singh's opposite empirical finding, early gates beating end checks when errors mutate and hide, does not contradict this article: the two results are conditional on different error behavior. A designer whose errors mutate should weight Singh's result heavily; a designer whose errors sit still, wrong figures copied verbatim, dropped fields, stale values, is in this model's regime.
+
+\textbf{Positioning, plainly.} Nothing about error compounding, the telephone-game framing, or the limits of voting is claimed as new here; each is prior work, cited above. What this article adds is a small, exact, and fully reproducible analysis of one design variable those works leave open: given a chain and a checker of stated quality, which placements of a limited number of correcting checks buy the most end-to-end reliability, what does each additional check buy, and how do those answers move when the checker's repair is imperfect, when checks can damage clean work, and when checks at different positions cost different amounts. The simulation exists to validate the algebra and to make the model easy to play with, not to measure any real system.
 
 \section*{Result 1: the chain is the multiplier}
 
-The first experiment varies chain length from 1 to 30 agents and per-hop error rates from 1 percent to 10 percent. The pattern is exponential decay, and it is merciless.
+The first experiment varies chain length from 1 to 30 agents and per-hop error rates from 1 percent to 10 percent. The pattern is exponential decay, and it is merciless. All values in this section are exact, from $(1 - p)^L$; the simulation reproduces them within Monte Carlo error (Figure 1).
 
-\begin{figure}[h]
+\begin{figure}[ht]
 \centering
-\includegraphics[width=0.9\textwidth]{results/fig1_reliability_curves.png}
-\caption{Reliability versus chain length for per-hop error rates from 1 to 10 percent. The dashed line marks a coin flip.}
+\includegraphics[width=0.92\textwidth]{results/fig1_reliability_curves.png}
+\caption{Reliability versus chain length for per-hop error rates from 1 to 10 percent. Lines are exact values; markers are Monte Carlo estimates (20,000 runs per point). This is a property of the model, not a measurement of any deployed agent system.}
 \end{figure}
 
-At a 5 percent error rate per handoff, which is a flattering error rate for real agent work, reliability falls from 0.78 after 5 agents, to 0.60 after 10, to 0.49 after 14, to 0.36 after 20, to 0.21 after 30. Read that middle number again: a chain of twenty 95-percent-accurate agents delivers the right answer barely a third of the time.
+At a 5 percent error rate per handoff, reliability falls from 0.774 after 5 agents, to 0.599 after 10, to 0.488 after 14, to 0.3585 after 20, to 0.215 after 30. Read that middle number again: a chain of twenty 95-percent-accurate agents delivers the right answer barely a third of the time.
 
-Even excellent agents do not save you. At a 1 percent error rate per handoff, a 20-agent chain is right 82 percent of the time and a 30-agent chain 74 percent: good, but far from the 99 percent the individual components advertise. At a 2 percent error rate, a 30-agent chain is at 0.55, within sight of the coin flip line. At a 10 percent error rate, the chain is effectively broken almost immediately: 0.35 by 10 agents, 0.12 by 20, 0.04 by 30.
+Even excellent agents do not save you. At a 1 percent error rate per handoff, a 20-agent chain is right 82 percent of the time and a 30-agent chain 74 percent: good, but far from the 99 percent the individual components advertise. At a 2 percent error rate, a 30-agent chain is at 0.545, within sight of the coin flip line. At a 10 percent error rate, the chain is effectively broken almost immediately: 0.349 by 10 agents, 0.122 by 20, 0.042 by 30.
 
-It helps to flip the question around and ask how much chain you can afford. Suppose your target is 90 percent end-to-end reliability with no checkers. At a 5 percent error rate per handoff, the simulation gives 0.90 at two handoffs and 0.85 at three: your budget is two agents deep. At a 2 percent error rate, you can afford five handoffs (0.91) before slipping under target. Even at a 1 percent error rate, ten handoffs land at 0.90 and eleven put you under. Teams routinely sketch architectures with a dozen specialized agents and per-agent accuracies in the low nineties. Multiplied honestly, those sketches describe systems that fail most of the time. The chain length is a budget, and most teams are spending it without looking at the balance.
+It helps to flip the question around and ask how much chain you can afford. Suppose your target is 90 percent end-to-end reliability with no checkers. At a 5 percent error rate per handoff, two handoffs land at 0.903 and three at 0.857: your budget is two agents deep. At a 2 percent error rate, you can afford five handoffs (0.904) before slipping under target. Even at a 1 percent error rate, ten handoffs land at 0.904 and eleven put you under, at 0.895. Teams routinely sketch architectures with a dozen specialized agents and per-agent accuracies in the low nineties. Multiplied honestly, those sketches describe systems that fail most of the time. The chain length is a budget, and most teams are spending it without looking at the balance.
 
 The lesson is arithmetic, not pessimism. Reliability of a chain is the product of the reliabilities of its links, and products shrink. Any architecture review that quotes per-agent accuracy without multiplying it out is telling a comforting story instead of a true one. If your workflow has fourteen handoffs, your system's accuracy is not the average of your agents' accuracies. It is closer to a coin flip, unless you designed something that interrupts the decay.
 
 \section*{Result 2: put the checker at the end}
 
-The second experiment takes the grim case, 20 agents at a 5 percent error rate, reliability 0.35 with no checking, and asks where a verifier does the most good. Verifiers were placed in five ways: nowhere, after the final agent only, halfway only, every 5 hops, and after every hop. Two checker qualities were tested, catching 80 percent or 95 percent of the errors they inspect. Each placement has a cost, counted as the number of checks performed per run.
+The second experiment takes the grim case, 20 agents at a 5 percent error rate, exact reliability 0.3585 with no checking, and asks where a verifier does the most good. Verifiers were placed in five ways: nowhere, after the final agent only, halfway only, every 5 hops, and after every hop. Two checker qualities were tested, $q = 0.80$ and $q = 0.95$, where $q$ is the probability of detecting \emph{and correctly repairing} an error, reference in hand. Each placement has a cost, counted as the number of checks performed per run, at equal cost per check.
 
-\begin{figure}[h]
+\begin{figure}[ht]
 \centering
-\includegraphics[width=0.9\textwidth]{results/fig2_verifier_placement.png}
-\caption{Verifier placement at chain length 20 and $p = 0.05$, for two checker qualities. The dashed line marks a 0.90 reliability target.}
+\includegraphics[width=0.92\textwidth]{results/fig2_verifier_placement.png}
+\caption{Verifier placement at chain length 20 and $p = 0.05$. Bars are Monte Carlo estimates with 95 percent intervals; callouts quote exact values. The ``none'' condition has a single bar because checker quality is meaningless without a checker. Model values, not measurements of deployed agents.}
 \end{figure}
 
 The results contain a surprise. With a strong checker ($q = 0.95$):
 
 \begin{center}
-\begin{tabular}{@{}lcc@{}}
+\begin{tabular}{@{}lccc@{}}
 \toprule
-Placement & Checks per run & Reliability \\
+Placement & Checks per run & Exact reliability & Monte Carlo (20,000 runs) \\
 \midrule
-None & 0 & 0.354 \\
-Middle only & 1 & 0.584 \\
-End only & 1 & 0.968 \\
-Every 5 hops & 4 & 0.989 \\
-Every hop & 20 & 0.997 \\
+None & 0 & 0.3585 & $0.3539 \pm 0.0034$ \\
+Middle only & 1 & 0.5867 & $0.5839 \pm 0.0035$ \\
+End only & 1 & 0.9679 & $0.9683 \pm 0.0012$ \\
+Every 5 hops & 4 & 0.9882 & $0.9890 \pm 0.0007$ \\
+Every hop & 20 & 0.9974 & $0.9969 \pm 0.0004$ \\
 \bottomrule
 \end{tabular}
 \end{center}
 
-A checker in the middle and a checker at the end cost exactly the same, one check per run, and the end checker is worth 0.97 while the middle checker is worth 0.58. The reason is simple once you see it: an end checker gets a shot at every error the chain made, while a middle checker only sees errors from the first half, and everything after it compounds unguarded. Placement beats quantity. One well-placed check outperforms a badly placed one by a margin that no amount of mid-chain enthusiasm closes.
+A checker in the middle and a checker at the end cost exactly the same, one check per run, and the end checker is worth 0.968 while the middle checker is worth 0.587. The reason is simple once you see it: an end checker gets a shot at every error the chain made, while a middle checker only sees errors from the first half, and everything after it compounds unguarded. Placement beats quantity. One well-placed check outperforms a badly placed one by a margin that no amount of mid-chain enthusiasm closes.
 
-Checking every hop is best, at 0.997, but look at the price: twenty checks to buy the last 0.03 over the single end check. Checking every 5 hops, four checks, lands at 0.989. The practical shape of the answer is: verify at the end first, then add checkpoints only where the remaining risk justifies them.
+Checking every hop is best in this basic model, at 0.997, but look at the price: twenty checks to buy the last 0.03 over the single end check. Checking every 5 hops, four checks, lands at 0.988. The practical shape of the answer is: verify at the end first, then add checkpoints only where the remaining risk justifies them. (The appendix shows one realistic complication, checkers that sometimes damage clean work, under which ``every hop is best'' stops being true. The end check's first-place ranking survives that complication; the every-hop ranking does not.)
 
-Checker quality changes the cheapest sufficient design. With a weaker checker ($q = 0.80$), a single end check reaches only 0.868, short of a 0.90 reliability target. The cheapest placement that clears 0.90 at that quality is every 5 hops, at 0.950 with four checks. So the honest rule is two-part: the end of the chain is the highest-value place to check, and how much more checking you need depends on how good your checker actually is. A mediocre checker needs colleagues; a great one needs a good seat.
+Checker quality changes the cheapest sufficient design. With a weaker checker ($q = 0.80$), a single end check reaches only 0.872, short of a 0.90 reliability target. The cheapest placement that clears 0.90 at that quality is every 5 hops, at 0.947 with four checks. So the honest rule is two-part: the end of the chain is the highest-value place to check, and how much more checking you need depends on how good your checker actually is. A mediocre checker needs colleagues; a great one needs a good seat.
 
-One more subtlety is worth naming. An error caught late is still caught, because in this model errors sit still once made: they do not spawn new errors. Real agent errors sometimes do spawn, which is an argument for intermediate checkpoints in systems where a wrong intermediate result causes expensive or irreversible actions. The model says where checking pays for correctness of the final answer. Safety of the journey is a separate, legitimate reason to check along the way.
+One more subtlety is worth naming. An error caught late is still caught, because in this model errors sit still once made: they do not spawn new errors and they do not become harder to detect. Real agent errors sometimes do both, which is an argument for intermediate checkpoints in systems where a wrong intermediate result causes expensive or irreversible actions, and the empirical pipeline evidence (Singh, above) points the same way when errors transform. The model says where checking pays for correctness of the final answer, under its stated assumptions. Safety of the journey is a separate, legitimate reason to check along the way.
 
 \section*{Result 3: redundancy amplifies, and correlation caps}
 
-The third experiment tries the other folk remedy: do not trust one chain, run several and vote. Three and five parallel chains, each 20 agents at a 5 percent error rate, majority vote, compared against a single chain at 0.358.
+The third experiment tries the other folk remedy: do not trust one chain, run several and vote. Three and five parallel chains, each 20 agents at a 5 percent error rate, majority vote, compared against a single chain at exactly 0.3585.
 
-\begin{figure}[h]
+\begin{figure}[ht]
 \centering
-\includegraphics[width=0.9\textwidth]{results/fig3_redundancy.png}
-\caption{Majority vote over parallel chains, with independent errors and with a 2 percent common failure mode.}
+\includegraphics[width=0.92\textwidth]{results/fig3_redundancy.png}
+\caption{Majority vote over parallel chains, exact values quoted, bars are Monte Carlo estimates with 95 percent intervals (20,000 runs per configuration), with independent errors and with a 2 percent common failure mode. Model values, not measurements of deployed agents.}
 \end{figure}
 
-The vote makes things worse. Three chains vote their way to 0.293, and five chains to 0.245. This is not a bug; it is the oldest theorem in voting theory doing its job. Majority vote pushes outcomes away from 50 percent in whichever direction the individual voter already leans. A chain that is right 36 percent of the time is a voter who is usually wrong, and assembling more usually-wrong voters produces a committee that is wrong with greater confidence. Redundancy is an amplifier, not a repair kit. It earns its keep only when a single chain is already better than a coin flip, in which case the same mathematics works in your favor.
+The vote makes things worse. Three chains vote their way to exactly 0.293, and five chains to 0.249 (Monte Carlo: 0.293 and 0.245). This is not a bug; it is the oldest theorem in voting theory doing its job. Majority vote pushes outcomes away from 50 percent in whichever direction the individual voter already leans. A chain that is right 36 percent of the time is a voter who is usually wrong, and assembling more usually-wrong voters produces a committee that is wrong with greater confidence. Redundancy is an amplifier, not a repair kit. It earns its keep only when a single chain is already better than a coin flip, in which case the same mathematics works in your favor.
 
-Correlation then takes its quiet cut. When 2 percent of runs share a common failure mode, a bad brief or a poisoned source that every chain reads, reliability slips from 0.358 to 0.351 for one chain, from 0.293 to 0.287 for three, and from 0.245 to 0.244 for five. The drops look small only because this chain was already weak. The structural point is bigger than these numbers: a common failure mode puts a hard ceiling on redundancy. No matter how many chains you run, reliability cannot exceed $1 - c$, because the doomed fraction votes wrong in perfect unison. A thousand copies of the same misunderstanding are still a misunderstanding. Diversity that shares the same context, the same tools, and the same source documents is not diversity where it counts.
+Correlation then takes its quiet cut. When 2 percent of runs share a common failure mode, a bad brief or a poisoned source that every chain reads, exact reliability slips from 0.3585 to 0.3513 for one chain, from 0.2934 to 0.2875 for three, and from 0.2485 to 0.2435 for five. The drops look small only because this chain was already weak. The structural point is bigger than these numbers: a common failure mode puts a hard ceiling on redundancy. No matter how many chains you run, reliability cannot exceed $1 - c$, because the doomed fraction votes wrong in perfect unison. A thousand copies of the same misunderstanding are still a misunderstanding. Diversity that shares the same context, the same tools, and the same source documents is not diversity where it counts. This is the model's one-parameter echo of what Knight and Leveson measured for software versions in 1986; real correlation structures are richer and usually worse than a single $c$ suggests.
+
+\section*{Robustness: mixed reliable and unreliable hops}
+
+The results so far give every hop the same error rate, and real chains mix careful steps with sloppy ones. So the fourth experiment (new in this revision) builds three 20-hop chains that mix ten reliable hops ($p = 0.01$) with ten unreliable ones ($p = 0.09$), an average error rate of exactly 0.05 as before, arranged three ways: the bad hops first, the bad hops last, and alternating. Exact values throughout; the simulation agrees within Monte Carlo error.
+
+\begin{center}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Pattern (mean $p = 0.05$) & No checker & Middle check ($q = 0.95$) & End check ($q = 0.95$) \\
+\midrule
+Bad hops first & 0.3522 & 0.8768 & 0.9676 \\
+Bad hops last & 0.3522 & 0.3876 & 0.9676 \\
+Alternating & 0.3522 & 0.5814 & 0.9676 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Two things survive and one thing sharpens. The unchecked reliability is 0.3522 in every arrangement, a little below the homogeneous 0.3585, because for a fixed average error rate the product of survivals is largest when the rate is spread evenly. The end check is worth exactly 0.9676 in every arrangement, because its formula depends only on the chain's total reliability, not on where the errors hide. And the middle check is exposed as a bet on geography: worth 0.877 when the bad hops are upstream of it, 0.388 when they are downstream, 0.581 when they are interleaved. This is not an accident of these three patterns. For any arrangement of per-hop error rates, a single end check beats a single check anywhere else by exactly $q \, (1 - B)$, where $B$ is the probability that a correct result survives the hops after the interior check; the end check is the only placement with nothing after it. The placement recommendation does not just survive heterogeneity, it is provable under it, still under the model's assumptions: absorbing errors that stay detectable, and a checker whose failures do not correlate with the chain's beyond the common failure mode.
 
 \section*{What to do with this}
 
-Four working rules fall out of the numbers:
+Four working rules fall out of the numbers. Each is stated with the assumptions it stands on, because none of them is a law of nature; they are properties of the model above, offered as defaults for designers whose systems resemble the model in the stated respects.
 
 \begin{enumerate}
-\item \textbf{Count your handoffs and multiply.} If a workflow passes work through $L$ agents with per-step accuracy $a$, the ceiling on end-to-end accuracy is roughly $a$ to the power $L$. Put that number in the design document, not the per-agent benchmark.
-\item \textbf{Spend your first checker at the end.} One verification step after the final agent, before the result is used, is the cheapest large reliability gain available. In the tested configuration it took a 20-agent chain from 0.35 to 0.97 for the price of a single check.
-\item \textbf{Add intermediate checkpoints for weak checkers and dangerous middles.} If your checker catches only 80 percent, distribute checks along the chain. If a mid-chain step can send money, delete data, or message a customer, check before it for safety reasons that this correctness model does not price in.
-\item \textbf{Do not vote with broken chains.} Fix the single chain first, with placement and checker quality. Add parallel redundancy only once one chain beats a coin flip, and spend real effort on making the copies genuinely different, different context and sources included, or the common failure mode will set your ceiling.
+\item \textbf{Count your handoffs and multiply.} If a workflow passes work through $L$ agents with per-step accuracy $a$, end-to-end accuracy is $a$ to the power $L$ (exactly, in this model; approximately, whenever per-step errors are roughly independent and absorbing). Put that number in the design document, not the per-agent benchmark.
+\item \textbf{Spend your first checker at the end.} One verification step after the final agent, before the result is used, is the cheapest large reliability gain available, \emph{provided the checker repairs against a correct reference and errors stay detectable until the end}. In the tested configuration it took a 20-agent chain from 0.3585 to 0.9679 for the price of a single check. If your errors transform as they travel, the empirical evidence favors earlier gates as well; see Related work.
+\item \textbf{Add intermediate checkpoints for weak checkers and dangerous middles.} If your checker catches and repairs only 80 percent, distribute checks along the chain (every 5 hops cleared the 0.90 target in the tested configuration). If a mid-chain step can send money, delete data, or message a customer, check before it for safety reasons that this correctness model does not price in.
+\item \textbf{Do not vote with broken chains.} Fix the single chain first, with placement and checker quality. Add parallel redundancy only once one chain beats a coin flip, and spend real effort on making the copies genuinely different, different context and sources included, or the common failure mode will set your ceiling. This rule assumes the copies' failures are independent apart from the shared mode; same-model copies fail that assumption in the direction of making voting look better on paper than it is.
 \end{enumerate}
 
-None of this requires exotic measurement to apply. Your $p$ is estimable from logs: sample completed runs, grade the intermediate artifacts handoff by handoff, and count how often a clean input becomes a corrupted output at each step. Your $q$ is estimable the same way: seed known errors into the input of your checker, whether it is a reviewer agent, a test suite, or a human, and count how many it catches. Most teams who run these two audits for the first time find that $p$ is worse than the marketing benchmark and $q$ is worse than the demo suggested, which is exactly why the multiplication in rule 1 should use audited numbers rather than brochure numbers.
+None of this requires exotic measurement to apply. Your $p$ is estimable from logs: sample completed runs, grade the intermediate artifacts handoff by handoff, and count how often a clean input becomes a corrupted output at each step. Your $q$ is estimable the same way, with one refinement this revision insists on: seed known errors into the input of your checker, whether it is a reviewer agent, a test suite, or a human, and count how many it both catches \emph{and correctly fixes}, not merely how many it flags. Most teams who run these two audits for the first time find that $p$ is worse than the marketing benchmark and $q$ is worse than the demo suggested, which is exactly why the multiplication in rule 1 should use audited numbers rather than brochure numbers.
 
 \section*{Limitations, stated plainly}
 
-This is a simulation of a deliberately simple model, and its numbers should be read as arithmetic illustrations, not measurements of any real system. Four simplifications matter most. First, errors are absorbing: a corrupted result never heals on its own and never gets worse in kind, while real agent errors can mutate, partially cancel, or occasionally be noticed and fixed by a downstream agent's common sense. Second, every hop has the same error probability, while real chains mix careful and sloppy steps. Third, hop errors are independent except for the single common failure mode; real systems have richer correlation structures, shared models, shared prompts, shared tools, that this model compresses into one number. Fourth, the result is binary, right or wrong, while real outputs degrade by degrees. None of these simplifications rescue long chains: richer models change the exact curve, not the direction of the multiplication. But anyone citing the specific figures here as properties of a particular product or framework would be overclaiming, and this article does not.
+This is a simulation of a deliberately simple model, and its numbers should be read as exact properties of that model, not measurements of any real system. The simplifications that matter most:
+
+\begin{itemize}
+\item \textbf{Errors are absorbing and never transform.} A corrupted result never heals on its own, never gets worse in kind, and never becomes harder to detect. Real agent errors can mutate, partially cancel, or occasionally be noticed and fixed by a downstream agent's common sense. The transformation case is not a detail: measured pipelines show detectability decaying as errors travel, which reverses the value of late checking (Singh, in Related work). The end-check result is conditional on errors staying detectable.
+\item \textbf{Verifiers never damage clean work (basic model).} In Experiments 1 to 4 a checker either repairs a wrong result or leaves the result untouched. Real checkers, human and automated, sometimes flag correct work and ``repair'' it into wrong work. The appendix relaxes this and finds one ranking that flips because of it.
+\item \textbf{Checker failures are independent of chain errors, apart from the common failure mode.} A same-family LLM judge shares biases with the agents it judges (Panickssery et al., in Related work), so real $q$ values for such checkers are likely lower and more correlated than modeled.
+\item \textbf{Repair presupposes a correct reference.} $q$ counts only detect-and-correctly-repair events. Where no trustworthy reference exists, effective $q$ collapses toward the detection-only value, which this model does not reward.
+\item \textbf{Every hop has the same error probability (Experiments 1 to 3).} Real chains mix careful and sloppy steps; Experiment 4 relaxes this and the placement conclusion survives, but the specific numbers move.
+\item \textbf{Costs are counted in checks, at equal cost per check.} The appendix prices position-dependent costs and finds where the cost ranking would change.
+\item \textbf{Hop errors are independent except for the single common failure mode.} Real systems have richer correlation structures, shared models, shared prompts, shared tools, that this model compresses into one number.
+\item \textbf{The result is binary, right or wrong.} Real outputs degrade by degrees.
+\end{itemize}
+
+None of these simplifications rescue long chains: richer models change the exact curve, not the direction of the multiplication. But anyone citing the specific figures here as properties of a particular product or framework would be overclaiming, and this article does not.
+
+\section*{Appendix: sensitivity of the recommendations}
+
+Three relaxations of the basic model, all at the standard configuration (20 hops, $p = 0.05$), all exact values with the simulation in agreement. They answer the question a careful reader should ask of Results 2 and 3: which conclusions are load-bearing on the friendly assumptions?
+
+\textbf{Imperfect repair.} Split $q$ into detection (0.95) and repair (0.90): the checker finds 95 percent of errors but fixes only 90 percent of those correctly, an effective $q$ of 0.855, and a failed repair leaves the error in place. The end check falls from 0.9679 to 0.9070, still the cheapest placement that clears a 0.90 target on its own; checks every 5 hops reach 0.9631 and every hop 0.9916. No ranking changes. Imperfect repair alone behaves exactly like a weaker checker, which the two-part rule in Result 2 already prices.
+
+\textbf{False-positive checks.} Now let each check also damage a correct result with probability $f$, the checker ``fixing'' clean work into wrong work. At $f = 0.02$, the ranking is unchanged and the values barely move: end 0.9608, every 5 hops 0.9726, every hop 0.9779. At $f = 0.10$, one headline ranking from the basic model \emph{flips}: checking every hop (0.9069) falls below checking every 5 hops (0.9146), and both fall below the single end check (0.9321). The mechanism is arithmetic: a chain checked twenty times gives a sloppy checker twenty chances to break clean work, and near the end of a mostly-correct chain most of what the checker touches is clean. So the v1.0.0 statement ``checking every hop is best'' is true only while false positives are rare; the statement ``spend your first checker at the end'' survives at both false-positive rates tested and is, if anything, strengthened, because the end check exposes clean work to the checker exactly once.
+
+\textbf{Unequal checking costs.} The main text counts checks, assuming equal cost per check. Suppose instead that a check after hop $i$ costs $i$ units, because the artifact being checked grows along the chain (a one-line intermediate note early, the full deliverable at the end). Exact gains over the 0.3585 baseline, per unit cost: end check 0.0305 (gain 0.6094 for 20 units), middle check 0.0228 (gain 0.2282 for 10 units), every 5 hops 0.0126 (gain 0.6297 for 50 units), every hop 0.0030 (gain 0.6389 for 210 units). Under linear cost growth the end check is still the most cost-efficient single move, not just the most effective. The ranking is not cost-model-free, though: the end check's efficiency edge over the middle check disappears if a final-artifact check costs more than about 2.7 times a mid-chain check (the ratio of their reliability gains), and past that ratio the middle check buys reliability more cheaply per unit, even though at $q = 0.95$ it still cannot reach a 0.90 target alone. Designers with expensive final verification (a full human review of a long document, say) and cheap intermediate checks (a schema validation) should read Result 2's ``cheapest'' as ``cheapest in checks, under equal cost per check'', and redo the division with their own prices; the reliability column does not change, only the verdict about what is cheap.
 
 \section*{Run it yourself}
 
 The full simulation is about 200 lines of standard-library Python with no dependencies, and the study script runs in seconds:
 
-\begin{center}
-\texttt{python3 experiments.py}
-\end{center}
+\begin{verbatim}
+python3 experiments.py
+python3 validate.py
+\end{verbatim}
 
-That regenerates every number and figure in this article from fixed seeds. The library, \texttt{agent\_telephone.py}, exposes the chain, verifier, and ensemble simulations so you can plug in your own chain lengths, error rates, checker placements, and correlation levels, and find out what your architecture multiplies out to before your users do.
+The first command regenerates every number and figure in this article from fixed seeds (base seed 20261114, 20,000 runs per configuration). The second checks every Monte Carlo estimate in the results against its exact analytical value and fails if any disagrees by more than 3 standard errors; it currently passes on all 157 configurations. The library, \texttt{agent\_telephone.py}, exposes the chain, verifier, and ensemble simulations, plus the exact formulas, so you can plug in your own chain lengths, error rates, checker placements, and correlation levels, and find out what your architecture multiplies out to before your users do.
 
 Code and article: the GitHub repository linked from the Zenodo record of this article. License: code MIT, article CC-BY 4.0.
 
 \section*{Notes and references}
 
 \begin{itemize}
-\item Condorcet, M. de (1785). \textit{Essai sur l'application de l'analyse \`{a} la probabilit\'{e} des d\'{e}cisions rendues \`{a} la pluralit\'{e} des voix.} The original statement of the jury theorem behind Result 3.
-\item Shannon, C. E. (1948). ``A Mathematical Theory of Communication.'' \textit{Bell System Technical Journal} 27. The original treatment of error across noisy channels.
-\item All simulation results: \texttt{results/results.json} in the accompanying repository, generated by \texttt{experiments.py} with base seed 20261114 and 20,000 runs per configuration.
+\item Cemri, M., Pan, M. Z., Yang, S., Agrawal, L. A., Chopra, B., Tiwari, R., Keutzer, K., Parameswaran, A., Klein, D., Ramchandran, K., Zaharia, M., Gonzalez, J. E., and Stoica, I. (2025). ``Why Do Multi-Agent LLM Systems Fail?'' arXiv:2503.13657. The MAST failure taxonomy; task verification is one of its three categories.
+\item Condorcet, M. de (1785). \emph{Essai sur l'application de l'analyse \`{a} la probabilit\'{e} des d\'{e}cisions rendues \`{a} la pluralit\'{e} des voix.} The original statement of the jury theorem behind Result 3.
+\item Kim, Y., Gu, K., Park, C., Park, C., Schmidgall, S., Heydari, A. A., Yan, Y., Zhang, Z., Zhuang, Y., Malhotra, M., Liang, P. P., Park, H. W., Yang, Y., Xu, X., Du, Y., Patel, S., Althoff, T., McDuff, D., and Liu, X. (2025). ``Towards a Science of Scaling Agent Systems.'' arXiv:2512.08296. Measured error amplification of 17.2x for independent agent teams versus 4.4x under centralized coordination.
+\item Knight, J. C., and Leveson, N. G. (1986). ``An Experimental Evaluation of the Assumption of Independence in Multiversion Programming.'' \emph{IEEE Transactions on Software Engineering} SE-12(1), 96--109. Independently written program versions fail together far more than independence predicts.
+\item Panickssery, A., Bowman, S. R., and Feng, S. (2024). ``LLM Evaluators Recognize and Favor Their Own Generations.'' \emph{Advances in Neural Information Processing Systems} 37 (NeurIPS 2024); arXiv:2404.13076. A monitor from the same model family favors its own outputs, correlating its failures with the monitored agent's.
+\item Perez, J., Kovač, G., Léger, C., Colas, C., Molinaro, G., Derex, M., Oudeyer, P.-Y., and Moulin-Frier, C. (2025). ``When LLMs Play the Telephone Game: Cumulative Changes and Attractors in Iterated Cultural Transmissions.'' \emph{Proceedings of ICLR 2025}; arXiv:2407.04503. Real LLMs in transmission chains; text properties drift toward attractors.
+\item Shannon, C. E. (1948). ``A Mathematical Theory of Communication.'' \emph{Bell System Technical Journal} 27. The original treatment of error across noisy channels.
+\item Singh, P. (2026). ``The Hallucination Snowball: Modeling Error Propagation as State Transitions in Multi-Agent LLM Pipelines.'' arXiv:2608.14588. In a measured pipeline, hallucinations transform as they travel and become harder to detect, so early boundary gates beat end-of-pipeline checking.
+\item Tunçtürk, B., Aslansefat, K., Papadopoulos, Y., and Nguyen, B. (2026). ``More Agents, More Reliable? System-Level Reliability of Multi-Agent LLMs under Operational-Profile Uncertainty.'' arXiv:2611.07140. Per-agent failure intervals propagated through a Bayesian network of the system's failure logic.
+\item Xie, Y., Zhu, C., Zhang, X., Zhu, T., Ye, D., Qi, M., Chen, H., and Zhou, W. (2026). ``From Spark to Fire: Modeling and Mitigating Error Cascades in LLM-Based Multi-Agent Collaboration.'' arXiv:2603.04474. A single injected error can reach total adoption across a framework, checker agents included.
+\item All simulation results: \texttt{results/results.json} in the accompanying repository, generated by \texttt{experiments.py} with base seed 20261114 and 20,000 runs per configuration; exact values computed by the formulas in \texttt{agent\_telephone.py} and checked by \texttt{validate.py}.
 \end{itemize}
 
 \end{document}

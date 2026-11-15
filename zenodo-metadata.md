@@ -110,6 +110,17 @@ On the code record, pointing back:
 - Relation: `is supplement to`
 - Resource type of the related item: `Publication / Preprint`
 
+## Revision note (added 2026-11-14)
+
+A v1.1.0 scientific revision of the article is prepared in this
+repository (Related work section, exact analytical values as the
+headline numbers, two added experiments, automated validation). The
+published v1.0.0 deposit described above is unchanged and remains the
+archived version of record; this file documents that deposit as
+published, including its original abstract wording. If a v1.1.0
+deposit is made, it should be a new version of the same record with
+its own updated metadata.
+
 ## Deposit notes (not form fields)
 
 - This deposit is the article only (`article.pdf`). The code lives in

@@ -6,7 +6,7 @@ authors:
     orcid: "https://orcid.org/0009-0004-1901-7109"
     affiliation: "Independent Researcher, North Brunswick, NJ, USA"
 title: "The Agent Telephone Problem: How Small Errors Compound When AI Agents Delegate to Each Other"
-version: 1.0.0
+version: 1.1.0
 date-released: 2026-11-14
 license: MIT
 type: software

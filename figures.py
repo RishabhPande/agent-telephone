@@ -12,6 +12,12 @@ Style: white background, ink-navy text (#1B2A4A), one accent family
 (blue for data, orange for the headline series, teal for the checker),
 light dashed gridlines on the value axis only, no top/right spines,
 headline values annotated directly on every plot.
+
+Since v1.1.0 the figures follow the article's exact-first convention:
+lines and quoted callout values are the exact analytical values, bars
+and markers are the Monte Carlo estimates with 95 percent intervals
+where shown, and every figure carries a footnote stating that this is
+a stylized model, not a measurement of deployed agents.
 """
 
 import json
@@ -70,24 +76,34 @@ def _clean(ax, ygrid=True):
     ax.set_axisbelow(True)
 
 
+def _footnote(fig, text):
+    fig.text(0.5, 0.012, text, ha="center", fontsize=8.5, color=MUTED,
+             style="italic")
+
+
 def fig1(results):
     e1 = results["experiment_1"]
     colors = {0.01: "#7FB3D5", 0.02: BLUE, 0.05: ORANGE, 0.10: RED}
     fig, ax = plt.subplots(figsize=(8, 5))
     for p in e1["p_values"]:
-        ys = [e1["cells"][f"p={p:.2f},L={L}"]["reliability"]
+        exact = [e1["cells"][f"p={p:.2f},L={L}"]["analytic"]
+                 for L in e1["lengths"]]
+        mc = [e1["cells"][f"p={p:.2f},L={L}"]["reliability"]
               for L in e1["lengths"]]
         lw = 2.8 if p == 0.05 else 1.8
-        ax.plot(e1["lengths"], ys, color=colors[p], linewidth=lw,
-                marker="o", markersize=3.5 if p == 0.05 else 3,
+        ax.plot(e1["lengths"], exact, color=colors[p], linewidth=lw,
                 label=f"p = {p:.2f} per hop", zorder=3)
+        ax.plot(e1["lengths"], mc, color=colors[p], linewidth=0,
+                marker="o", markersize=3.5 if p == 0.05 else 3,
+                alpha=0.55, zorder=4)
     ax.axhline(0.5, color=MUTED, linestyle="--", linewidth=1.1, zorder=1)
     ax.annotate("coin flip (0.50)", xy=(21.5, 0.515), color=MUTED,
                 fontsize=10)
-    y14 = e1["cells"]["p=0.05,L=14"]["reliability"]
+    y14 = e1["cells"]["p=0.05,L=14"]["analytic"]
     ax.scatter([14], [y14], s=130, facecolor="white", edgecolor=ORANGE,
                linewidth=2.2, zorder=5)
-    ax.annotate(f"14 agents at p = 0.05: {y14:.3f}\nreliability is a coin flip",
+    ax.annotate(f"14 agents at p = 0.05: {y14:.3f} (exact)\n"
+                "reliability is a coin flip",
                 xy=(14, y14), xytext=(15.5, 0.68),
                 fontsize=10.5, color=INK, fontweight="bold",
                 arrowprops=dict(arrowstyle="-", color=ORANGE, linewidth=1.4,
@@ -99,7 +115,10 @@ def fig1(results):
     ax.set_xlim(1, 30)
     _clean(ax)
     ax.legend(loc="lower left")
-    fig.tight_layout()
+    fig.tight_layout(rect=(0, 0.045, 1, 1))
+    _footnote(fig, "Lines: exact values, (1 - p)^L. Markers: Monte Carlo "
+                   "estimates, 20,000 runs per point.\n"
+                   "A stylized model, not a measurement of deployed agents.")
     fig.savefig(os.path.join(RESULTS_DIR, "fig1_reliability_curves.png"),
                 dpi=200)
     plt.close(fig)
@@ -112,31 +131,43 @@ def fig2(results):
     x = np.arange(len(order))
     width = 0.38
     fig, ax = plt.subplots(figsize=(8, 5))
+    # The "none" condition gets a single bar: with no verifier, the
+    # catch rate q is meaningless, so there is nothing to pair.
+    none = e2["cells"]["none,q=0.8"]
+    bar = ax.bar([x[0]], [none["reliability"]], width=0.55,
+                 color="#9AA7BD", label="no verifier", zorder=3)
+    ax.errorbar([x[0]], [none["reliability"]],
+                yerr=[1.96 * none["se"]], color=INK, capsize=3,
+                linewidth=1.0, zorder=4)
+    ax.annotate(f"{none['reliability']:.3f}",
+                xy=(x[0], none["reliability"] + 0.018),
+                ha="center", fontsize=9, color=INK)
     series = [(0.8, LIGHT_BLUE, "catch rate q = 0.80"),
               (0.95, BLUE, "catch rate q = 0.95")]
     for i, (q, color, label) in enumerate(series):
-        ys = []
-        for name in order:
-            key = f"{name},q={q}"
-            if key not in e2["cells"]:
-                key = f"{name},q={e2['q_values'][0]}"
-            ys.append(e2["cells"][key]["reliability"])
-        bars = ax.bar(x + (i - 0.5) * width, ys, width=width, color=color,
+        xs = x[1:] + (i - 0.5) * width
+        ys = [e2["cells"][f"{name},q={q}"]["reliability"] for name in order[1:]]
+        ses = [e2["cells"][f"{name},q={q}"]["se"] for name in order[1:]]
+        bars = ax.bar(xs, ys, width=width, color=color,
                       label=label, zorder=3)
-        for bar, y in zip(bars, ys):
-            ax.annotate(f"{y:.3f}", xy=(bar.get_x() + bar.get_width() / 2,
-                                         y + 0.018),
+        ax.errorbar(xs, ys, yerr=[1.96 * s for s in ses], color=INK,
+                    capsize=3, linewidth=1.0, zorder=4, linestyle="none")
+        for bx, y in zip(xs, ys):
+            ax.annotate(f"{y:.3f}", xy=(bx, y + 0.018),
                         ha="center", fontsize=9, color=INK)
     ax.axhline(0.90, color=RED, linestyle="--", linewidth=1.1, zorder=1)
     ax.annotate("0.90 target", xy=(-0.48, 0.915), color=RED, fontsize=10,
                 ha="left")
-    end95 = e2["cells"]["end,q=0.95"]["reliability"]
-    mid95 = e2["cells"]["middle,q=0.95"]["reliability"]
-    ax.annotate(f"end check: {end95:.3f}", xy=(1 + width / 2, end95),
+    end95 = e2["cells"]["end,q=0.95"]["analytic"]
+    mid95 = e2["cells"]["middle,q=0.95"]["analytic"]
+    end95_mc = e2["cells"]["end,q=0.95"]["reliability"]
+    mid95_mc = e2["cells"]["middle,q=0.95"]["reliability"]
+    ax.annotate(f"end check: {end95:.3f} (exact)", xy=(1 + width / 2, end95_mc),
                 xytext=(2.05, 1.065), fontsize=10.5, color=INK,
                 fontweight="bold",
                 arrowprops=dict(arrowstyle="->", color=INK, linewidth=1.2))
-    ax.annotate(f"middle check: {mid95:.3f}", xy=(2 + width / 2, mid95),
+    ax.annotate(f"middle check: {mid95:.3f} (exact)",
+                xy=(2 + width / 2, mid95_mc),
                 xytext=(2.85, 0.68), fontsize=10.5, color=INK,
                 fontweight="bold",
                 arrowprops=dict(arrowstyle="->", color=INK, linewidth=1.2))
@@ -145,11 +176,14 @@ def fig2(results):
     ax.set_xlabel("Verifier placement (checks per run: 0, 1, 1, 4, 20)")
     ax.set_ylabel("Reliability at chain length 20, p = 0.05")
     ax.set_title("Where you put the checker matters more\n"
-                 "than how many you add")
+                 "than how many you add", pad=30)
     ax.set_ylim(0, 1.12)
     _clean(ax)
-    ax.legend(loc="upper left")
-    fig.tight_layout()
+    ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=3)
+    fig.tight_layout(rect=(0, 0.045, 1, 1))
+    _footnote(fig, "Bars: Monte Carlo estimates with 95 percent intervals, "
+                   "20,000 runs per bar. Callouts: exact values.\n"
+                   "A stylized model, not a measurement of deployed agents.")
     fig.savefig(os.path.join(RESULTS_DIR, "fig2_verifier_placement.png"),
                 dpi=200)
     plt.close(fig)
@@ -166,8 +200,12 @@ def fig3(results):
     for i, (c, color, label) in enumerate(series):
         ys = [e3["cells"][f"m={m},c={c}"]["reliability"]
               for m in e3["m_values"]]
+        ses = [e3["cells"][f"m={m},c={c}"]["se"] for m in e3["m_values"]]
         bars = ax.bar(x + (i - 0.5) * width, ys, width=width, color=color,
                       label=label, zorder=3)
+        ax.errorbar(x + (i - 0.5) * width, ys,
+                    yerr=[1.96 * s for s in ses], color=INK, capsize=3,
+                    linewidth=1.0, zorder=4, linestyle="none")
         for bar, y in zip(bars, ys):
             ax.annotate(f"{y:.3f}", xy=(bar.get_x() + bar.get_width() / 2,
                                          y + 0.012),
@@ -182,8 +220,10 @@ def fig3(results):
                             arrowstyle="->", color=INK, linewidth=1.3,
                             linestyle="--", shrinkA=2, shrinkB=2)
     ax.add_patch(arrow)
-    ax.annotate("majority vote pushes a weak chain down:\n"
-                "0.358, 0.293, 0.245",
+    exact_votes = [e3["cells"][f"m={m},c=0.0"]["analytic"]
+                   for m in e3["m_values"]]
+    ax.annotate("majority vote pushes a weak chain down\n(exact: "
+                + ", ".join(f"{v:.3f}" for v in exact_votes) + ")",
                 xy=(1, 0.452), ha="center", fontsize=10.5, color=INK,
                 fontweight="bold")
     ax.set_xticks(x)
@@ -195,7 +235,10 @@ def fig3(results):
     ax.set_ylim(0, 0.6)
     _clean(ax)
     ax.legend(loc="upper left")
-    fig.tight_layout()
+    fig.tight_layout(rect=(0, 0.045, 1, 1))
+    _footnote(fig, "Bars: Monte Carlo estimates with 95 percent intervals, "
+                   "20,000 runs per configuration. Quoted values: exact.\n"
+                   "A stylized model, not a measurement of deployed agents.")
     fig.savefig(os.path.join(RESULTS_DIR, "fig3_redundancy.png"), dpi=200)
     plt.close(fig)
 
