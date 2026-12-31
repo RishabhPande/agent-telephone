@@ -61,6 +61,13 @@ __all__ = [
 ]
 
 
+def _check_probabilities(**values):
+    """Reject rates such as 5 (meant as 5%) that would give nonsense results."""
+    for name, value in values.items():
+        if not 0.0 <= value <= 1.0:  # also rejects NaN
+            raise ValueError(f"{name} must be a probability between 0 and 1, got {value}")
+
+
 def positions_end(length):
     """Verifier positions for a single checker after the final hop."""
     return frozenset({length})
@@ -139,6 +146,7 @@ def chain_reliability(length, p, n, seed, verifier_positions=frozenset(),
     Returns a dict with the reliability estimate, the mean number of
     verifier checks per run, and the run count.
     """
+    _check_probabilities(p=p, q=q, c=c)
     rng = random.Random(seed)
     correct = 0
     checks_total = 0
@@ -163,6 +171,7 @@ def ensemble_reliability(length, p, m, n, seed, c=0.0):
     mode and every chain shares the same wrong result, so the vote is
     wrong too. Returns the fraction of trials whose vote is correct.
     """
+    _check_probabilities(p=p, c=c)
     if m < 1 or m % 2 == 0:
         raise ValueError("m must be a positive odd number")
     rng = random.Random(seed)
@@ -184,6 +193,7 @@ def exact_chain_reliability(length, p):
 
     Useful as a ground truth check on the Monte Carlo estimates.
     """
+    _check_probabilities(p=p)
     return (1.0 - p) ** length
 
 
@@ -219,6 +229,7 @@ def exact_verifier_reliability(length, p, verifier_positions=frozenset(),
     ``(1 - p) ** s`` (errors are absorbing), then the verifier acts.
     With no verifiers this reduces to ``(1 - p) ** length``.
     """
+    _check_probabilities(p=p, q=q, false_positive=false_positive)
     positions = sorted(pos for pos in verifier_positions
                        if 1 <= pos <= length)
     survivals = []
@@ -238,6 +249,7 @@ def exact_mixed_reliability(p_list, verifier_positions=frozenset(), q=0.0,
     segment survival probabilities are products of ``1 - p_i`` over the
     hops in each segment.
     """
+    _check_probabilities(q=q, false_positive=false_positive, **{f"p_list[{i}]": v for i, v in enumerate(p_list)})
     length = len(p_list)
     positions = sorted(pos for pos in verifier_positions
                        if 1 <= pos <= length)
@@ -264,6 +276,7 @@ def exact_ensemble_reliability(single, m, c=0.0):
     failure mode with probability ``c`` dooms every chain at once, so
     the total is scaled by ``1 - c``.
     """
+    _check_probabilities(single=single, c=c)
     if m < 1 or m % 2 == 0:
         raise ValueError("m must be a positive odd number")
     total = 0.0
@@ -315,6 +328,8 @@ def chain_reliability_general(p_list, n, seed, verifier_positions=frozenset(),
     Mirrors :func:`chain_reliability` but takes a per-hop error list
     and the two-stage verifier parameters of :func:`run_chain_general`.
     """
+    _check_probabilities(q_detect=q_detect, q_repair=q_repair, false_positive=false_positive, c=c,
+                         **{f"p_list[{i}]": v for i, v in enumerate(p_list)})
     rng = random.Random(seed)
     correct = 0
     checks_total = 0
