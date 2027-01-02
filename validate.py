@@ -46,12 +46,19 @@ def main():
         est = cell["reliability"]
         n = cell["n"]
         se = math.sqrt(exact * (1.0 - exact) / n)
-        z = abs(est - exact) / se if se > 0 else 0.0
+        if se > 0:
+            z = abs(est - exact) / se
+        else:
+            # exact value of 0 or 1: there is no sampling noise to allow for
+            z = 0.0 if abs(est - exact) < 1e-12 else math.inf
         if z > worst[0]:
             worst = (z, name)
-        if z > TOLERANCE_SE:
+        if not z <= TOLERANCE_SE:  # written this way so a NaN estimate fails
             failures.append((name, est, exact, z))
     print(f"Checked {count} Monte Carlo cells against their exact values.")
+    if count == 0:
+        print("FAIL: results.json has no cells to check.")
+        return 1
     print(f"Largest deviation: {worst[0]:.2f} standard errors ({worst[1]}).")
     if failures:
         print(f"FAIL: {len(failures)} cell(s) beyond {TOLERANCE_SE} "
